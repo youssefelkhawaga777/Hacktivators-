@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hacktivators — منصة الابتكار والتكنولوجيا التعليمية</title>
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#050814" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Hacktivators" />
+    <link rel="icon" type="image/jpeg" href="/assets/aistudio/IMG_20261119_203315_a15e08fd.jpg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="description" content="منصة Hacktivators التعليمية لإدارة الفعاليات التقنية، ورش البرمجة وتكنولوجيا المعلومات، الجداول المباشرة، ونظام TEKVORY التعليمي." />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="Hacktivators" />
+    <meta property="og:title" content="Hacktivators — منصة التكنولوجيا التعليمية والفعاليات التقنية" />
+    <meta property="og:description" content="Hacktivators is an educational technology platform for technical events, programming and ICT workshops, live schedules, and TEKVORY." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ar_EG" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Hacktivators — منصة التكنولوجيا التعليمية والفعاليات التقنية" />
+    <meta name="twitter:description" content="Hacktivators is an educational technology platform for technical events, programming and ICT workshops, live schedules, and TEKVORY." />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('techvibe_theme_v1');
+          var theme = saved === 'light' ? 'light' : 'dark';
+          var sb = localStorage.getItem('hv_smartboard_mode_v1') === 'true';
+          var root = document.documentElement;
+          root.classList.remove('dark', 'light');
+          root.classList.add(theme);
+          if (sb) root.classList.add('smartboard');
+          root.dataset.theme = theme;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-200 min-h-screen">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

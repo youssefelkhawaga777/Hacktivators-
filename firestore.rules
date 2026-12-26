@@ -1,0 +1,675 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 100 && !id.matches('.*[/\\\\].*');
+    }
+
+    function isOwnerAdmin() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'youssefelkawaga9@gmail.com';
+    }
+
+    function isAdmin() {
+      return isOwnerAdmin() || (
+        request.auth != null &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    function hasValidAdminWriteReceipt() {
+      return getAfter(/databases/$(database)/documents/adminSettings/adminWriteReceipt).data.proofHash ==
+          get(/databases/$(database)/documents/adminSettings/security).data.passwordHash &&
+        getAfter(/databases/$(database)/documents/adminSettings/adminWriteReceipt).data.writeTime == request.time;
+    }
+
+    function isValidSiteBranding() {
+      return incoming().keys().hasAll(['updatedAt']) &&
+        incoming().keys().hasOnly(['homepageImageDataUrl', 'homepageImageMime', 'subtitleEn', 'subtitleAr', 'subtitleEnabled', 'updatedAt']) &&
+        incoming().updatedAt is string && incoming().updatedAt.size() >= 10 && incoming().updatedAt.size() <= 64 &&
+        (!('homepageImageDataUrl' in incoming()) || incoming().homepageImageDataUrl == null ||
+          (incoming().homepageImageDataUrl is string && incoming().homepageImageDataUrl.size() <= 900000)) &&
+        (!('homepageImageMime' in incoming()) || incoming().homepageImageMime == null ||
+          (incoming().homepageImageMime is string && incoming().homepageImageMime in ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'])) &&
+        (!('subtitleEn' in incoming()) || (incoming().subtitleEn is string && incoming().subtitleEn.size() <= 240)) &&
+        (!('subtitleAr' in incoming()) || (incoming().subtitleAr is string && incoming().subtitleAr.size() <= 240)) &&
+        (!('subtitleEnabled' in incoming()) || incoming().subtitleEnabled is bool);
+    }
+
+    function isValidCountdownConfig() {
+      return incoming().keys().hasAll(['enabled', 'year', 'month', 'day', 'hour', 'minute', 'targetTimestamp', 'updatedAt']) &&
+        incoming().keys().hasOnly(['enabled', 'year', 'month', 'day', 'hour', 'minute', 'targetTimestamp', 'timezoneOffsetMinutes', 'updatedAt']) &&
+        incoming().enabled is bool &&
+        incoming().year is number && incoming().year >= 2024 && incoming().year <= 2100 &&
+        incoming().month is number && incoming().month >= 1 && incoming().month <= 12 &&
+        incoming().day is number && incoming().day >= 1 && incoming().day <= 31 &&
+        incoming().hour is number && incoming().hour >= 0 && incoming().hour <= 23 &&
+        incoming().minute is number && incoming().minute >= 0 && incoming().minute <= 59 &&
+        incoming().targetTimestamp is number && incoming().targetTimestamp >= 0 &&
+        (!('timezoneOffsetMinutes' in incoming()) ||
+          (incoming().timezoneOffsetMinutes is number && incoming().timezoneOffsetMinutes >= -840 && incoming().timezoneOffsetMinutes <= 840)) &&
+        incoming().updatedAt is string && incoming().updatedAt.size() >= 10 && incoming().updatedAt.size() <= 64;
+    }
+
+    function isValidScheduleGroup() {
+      return incoming().keys().hasAll(['id', 'name', 'color', 'order']) &&
+        incoming().id is string && incoming().id.size() >= 1 && incoming().id.size() <= 40 &&
+        incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 60 &&
+        incoming().color in ['amber', 'purple', 'emerald', 'cyan', 'rose', 'blue', 'indigo', 'teal'] &&
+        incoming().order is number && incoming().order >= 0 && incoming().order <= 1000 &&
+        (!('description' in incoming()) || (incoming().description is string && incoming().description.size() <= 200));
+    }
+
+    function isValidScheduleEntry() {
+      return incoming().keys().hasAll(['id', 'groupId', 'subject', 'day', 'startTime', 'endTime']) &&
+        incoming().id is string && incoming().id.size() >= 1 && incoming().id.size() <= 80 &&
+        incoming().groupId is string && incoming().groupId.size() >= 1 && incoming().groupId.size() <= 40 &&
+        incoming().subject is string && incoming().subject.size() >= 1 && incoming().subject.size() <= 160 &&
+        incoming().day is string && incoming().day.size() >= 1 && incoming().day.size() <= 80 &&
+        incoming().startTime is string && incoming().startTime.size() >= 1 && incoming().startTime.size() <= 20 &&
+        incoming().endTime is string && incoming().endTime.size() >= 1 && incoming().endTime.size() <= 20 &&
+        (!('instructor' in incoming()) || (incoming().instructor is string && incoming().instructor.size() <= 120)) &&
+        (!('instructorId' in incoming()) || incoming().instructorId == null || (incoming().instructorId is string && incoming().instructorId.size() <= 80)) &&
+        (!('instructorRole' in incoming()) || incoming().instructorRole == null || incoming().instructorRole in ['teacher', 'young_instructor']) &&
+        (!('sessionDate' in incoming()) || incoming().sessionDate == null || (incoming().sessionDate is string && incoming().sessionDate.size() <= 40)) &&
+        (!('order' in incoming()) || (incoming().order is number && incoming().order >= 0 && incoming().order <= 10000)) &&
+        (!('notes' in incoming()) || (incoming().notes is string && incoming().notes.size() <= 400)) &&
+        (!('isBreak' in incoming()) || incoming().isBreak is bool) &&
+        (!('closeTime' in incoming()) || incoming().closeTime == null || (incoming().closeTime is string && incoming().closeTime.size() <= 20));
+    }
+
+    function isValidInstructor() {
+      return incoming().keys().hasAll(['id', 'name', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['id', 'name', 'nameEn', 'role', 'specialty', 'portalIdentifier', 'portalEnabled', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().id is string && incoming().id.size() >= 1 && incoming().id.size() <= 80 &&
+        incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 120 &&
+        incoming().role in ['teacher', 'young_instructor'] &&
+        incoming().active is bool &&
+        incoming().createdAt is string && incoming().createdAt.size() >= 10 && incoming().createdAt.size() <= 64 &&
+        incoming().updatedAt is string && incoming().updatedAt.size() >= 10 && incoming().updatedAt.size() <= 64 &&
+        (!('nameEn' in incoming()) || (incoming().nameEn is string && incoming().nameEn.size() <= 120)) &&
+        (!('specialty' in incoming()) || (incoming().specialty is string && incoming().specialty.size() <= 160)) &&
+        (!('portalIdentifier' in incoming()) || (incoming().portalIdentifier is string && incoming().portalIdentifier.size() <= 80)) &&
+        (!('portalEnabled' in incoming()) || incoming().portalEnabled is bool);
+    }
+
+    function isValidSubject() {
+      return incoming().keys().hasAll(['id', 'name', 'description', 'color', 'order']) &&
+        incoming().id is string && incoming().id.size() >= 1 && incoming().id.size() <= 80 &&
+        incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 160 &&
+        incoming().description is string && incoming().description.size() <= 1000 &&
+        incoming().color in ['amber', 'purple', 'emerald', 'cyan', 'rose', 'blue', 'indigo', 'teal'] &&
+        incoming().order is number && incoming().order >= 0 && incoming().order <= 10000 &&
+        (!('nameEn' in incoming()) || (incoming().nameEn is string && incoming().nameEn.size() <= 160)) &&
+        (!('descriptionEn' in incoming()) || (incoming().descriptionEn is string && incoming().descriptionEn.size() <= 1000)) &&
+        (!('instructor' in incoming()) || (incoming().instructor is string && incoming().instructor.size() <= 120)) &&
+        (!('lab' in incoming()) || (incoming().lab is string && incoming().lab.size() <= 160)) &&
+        (!('icon' in incoming()) || incoming().icon in ['code', 'video', 'gamepad', 'cpu', 'book', 'sparkles', 'layers', 'terminal']) &&
+        (!('skills' in incoming()) || (incoming().skills is list && incoming().skills.size() <= 20)) &&
+        (!('tools' in incoming()) || (incoming().tools is list && incoming().tools.size() <= 20));
+    }
+
+    function isValidAnnouncement() {
+      return incoming().keys().hasAll(['id', 'titleAr', 'titleEn', 'messageAr', 'messageEn', 'priority', 'targetGroup', 'enabled', 'createdAt']) &&
+        incoming().keys().hasOnly(['id', 'titleAr', 'titleEn', 'messageAr', 'messageEn', 'priority', 'targetGroup', 'enabled', 'createdAt', 'expiresAt', 'createdBy']) &&
+        incoming().id is string && incoming().id.size() >= 1 && incoming().id.size() <= 80 &&
+        incoming().titleAr is string && incoming().titleAr.size() >= 1 && incoming().titleAr.size() <= 140 &&
+        incoming().titleEn is string && incoming().titleEn.size() >= 1 && incoming().titleEn.size() <= 140 &&
+        incoming().messageAr is string && incoming().messageAr.size() >= 1 && incoming().messageAr.size() <= 500 &&
+        incoming().messageEn is string && incoming().messageEn.size() >= 1 && incoming().messageEn.size() <= 500 &&
+        incoming().priority in ['normal', 'important', 'urgent'] &&
+        incoming().targetGroup is string && incoming().targetGroup.size() >= 1 && incoming().targetGroup.size() <= 40 &&
+        incoming().enabled is bool &&
+        incoming().createdAt is string && incoming().createdAt.size() >= 10 && incoming().createdAt.size() <= 64 &&
+        (!('expiresAt' in incoming()) || incoming().expiresAt == null || (incoming().expiresAt is string && incoming().expiresAt.size() <= 64)) &&
+        (!('createdBy' in incoming()) || incoming().createdBy == null || (incoming().createdBy is string && incoming().createdBy.size() <= 80));
+    }
+
+    function isValidStudentData() {
+      return incoming().keys().hasAll(['id', 'token', 'fullName', 'studentPhone', 'parentPhone', 'stage', 'classroom', 'group', 'registeredAt', 'attendanceStatus']) &&
+        incoming().keys().hasOnly(['id', 'token', 'fullName', 'studentPhone', 'parentPhone', 'stage', 'classroom', 'group', 'registeredAt', 'attendanceStatus', 'attendanceTimestamp', 'attendanceRecordedBy', 'uid']) &&
+        incoming().id is string && incoming().id.size() >= 3 && incoming().id.size() <= 40 &&
+        incoming().token is string && incoming().token.size() >= 3 && incoming().token.size() <= 40 &&
+        incoming().fullName is string && incoming().fullName.size() >= 2 && incoming().fullName.size() <= 120 &&
+        incoming().studentPhone is string && incoming().studentPhone.size() <= 25 &&
+        incoming().parentPhone is string && incoming().parentPhone.size() >= 7 && incoming().parentPhone.size() <= 25 &&
+        incoming().stage in ['primary', 'preparatory', 'secondary'] &&
+        incoming().classroom is string && incoming().classroom.size() >= 1 && incoming().classroom.size() <= 40 &&
+        incoming().group is string && incoming().group.size() >= 1 && incoming().group.size() <= 40 &&
+        incoming().registeredAt is string && incoming().registeredAt.size() >= 10 && incoming().registeredAt.size() <= 64 &&
+        incoming().attendanceStatus in ['present', 'absent', 'not_checked'] &&
+        (!('uid' in incoming()) || incoming().uid == null || (incoming().uid is string && incoming().uid.size() <= 128)) &&
+        (!('attendanceTimestamp' in incoming()) || incoming().attendanceTimestamp == null || (incoming().attendanceTimestamp is string && incoming().attendanceTimestamp.size() <= 64)) &&
+        (!('attendanceRecordedBy' in incoming()) || incoming().attendanceRecordedBy == null || (incoming().attendanceRecordedBy is string && incoming().attendanceRecordedBy.size() <= 80));
+    }
+
+    // Student collection (all writes verified via admin or server atomic receipt)
+    match /students/{studentDocId} {
+      allow get: if isValidId(studentDocId);
+      allow list: if true;
+
+      allow create: if isValidId(studentDocId) &&
+        incoming().id == studentDocId &&
+        isValidStudentData() &&
+        incoming().attendanceStatus == 'not_checked' &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+
+      allow update: if isValidId(studentDocId) &&
+        (isAdmin() || hasValidAdminWriteReceipt()) &&
+        isValidStudentData() &&
+        incoming().id == existing().id &&
+        incoming().token == existing().token &&
+        incoming().registeredAt == existing().registeredAt;
+
+      allow delete: if isValidId(studentDocId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Attendance records (server/admin write-only)
+    match /attendance/{recordId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(recordId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Admin profiles: only Owner Admin or verified server receipt may create/update/delete admin records (prevents self-elevation)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && (request.auth.uid == adminUid || isOwnerAdmin());
+      allow list: if isOwnerAdmin();
+      allow create, update, delete: if isValidId(adminUid) && (isOwnerAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Atomic server write-receipt (never readable by clients)
+    match /adminSettings/adminWriteReceipt {
+      allow read: if false;
+      allow create, update: if incoming().keys().hasAll(['proofHash', 'updatedAt', 'writeTime']) &&
+        incoming().keys().hasOnly(['proofHash', 'updatedAt', 'writeTime']) &&
+        incoming().proofHash == get(/databases/$(database)/documents/adminSettings/security).data.passwordHash &&
+        incoming().writeTime == request.time &&
+        incoming().updatedAt is string && incoming().updatedAt.size() >= 10 && incoming().updatedAt.size() <= 64;
+      allow delete: if false;
+    }
+
+    // Homepage image configuration (public read-only, admin-only write)
+    match /adminSettings/siteBranding {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isValidSiteBranding() && (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isAdmin();
+    }
+
+    // Dynamic countdown timer configuration (public read-only, admin-only write)
+    match /adminSettings/countdownConfig {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isValidCountdownConfig() && (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isAdmin();
+    }
+
+    // Event open/close registration toggle & deadline
+    match /adminSettings/eventConfig {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() || hasValidAdminWriteReceipt();
+      allow delete: if isAdmin();
+    }
+
+    // Global workshop feedback lifecycle control (server/admin only write)
+    match /adminSettings/feedbackControl {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() || hasValidAdminWriteReceipt();
+      allow delete: if false;
+    }
+
+    // Certificate template draft & published config (admin/server only write)
+    match /adminSettings/certificateDraft {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() || hasValidAdminWriteReceipt();
+      allow delete: if false;
+    }
+
+    match /adminSettings/certificatePublished {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() || hasValidAdminWriteReceipt();
+      allow delete: if false;
+    }
+
+    // Group allocation counters
+    match /adminSettings/groupStats {
+      allow get: if true;
+      allow list: if false;
+      allow create, update, delete: if isAdmin() || hasValidAdminWriteReceipt();
+    }
+
+    // Platform identity, group invite link, membership, competition & academy settings
+    match /adminSettings/platformConfig {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if (isAdmin() || hasValidAdminWriteReceipt()) &&
+        incoming().updatedAt is string && incoming().updatedAt.size() >= 10 && incoming().updatedAt.size() <= 64;
+      allow delete: if false;
+    }
+
+    // Teacher / Young Instructor portal credential hashes (server/admin write-only)
+    match /adminSettings/teacherAccess {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() || hasValidAdminWriteReceipt();
+      allow delete: if false;
+    }
+
+    // Admin security password hash
+    match /adminSettings/security {
+      allow get: if true;
+      allow list: if false;
+      allow create: if !exists(/databases/$(database)/documents/adminSettings/security) &&
+        incoming().keys().hasAll(['passwordHash', 'salt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['passwordHash', 'salt', 'updatedAt']);
+      allow update: if (isAdmin() || hasValidAdminWriteReceipt()) &&
+        incoming().keys().hasAll(['passwordHash', 'salt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['passwordHash', 'salt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Connection test doc
+    match /adminSettings/connection_test {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Dynamic Schedule Groups
+    match /scheduleGroups/{groupId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(groupId) && isValidScheduleGroup() && (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(groupId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Dynamic Schedule Sessions
+    match /scheduleSessions/{sessionId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(sessionId) && isValidScheduleEntry() && (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(sessionId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Dynamic Main Subjects
+    match /subjects/{subjectId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(subjectId) && isValidSubject() && (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(subjectId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Instructors & Young Instructors Directory
+    match /instructors/{instructorId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(instructorId) &&
+        incoming().id == instructorId &&
+        isValidInstructor() &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(instructorId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Admin-managed workshop feedback configurations
+    match /feedbackConfigs/{configId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(configId) &&
+        (isAdmin() || hasValidAdminWriteReceipt()) &&
+        incoming().maxScore is number &&
+        incoming().maxScore > 0 &&
+        incoming().maxScore <= 1000 &&
+        incoming().groupId is string &&
+        incoming().groupId.size() >= 1 &&
+        incoming().groupId.size() <= 40;
+      allow delete: if isValidId(configId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Immutable student feedback submissions (only backend/admin write-receipt creation; no client score tampering)
+    match /feedbackSubmissions/{submissionId} {
+      allow get, list: if true;
+      allow create: if isValidId(submissionId) &&
+        (isAdmin() || hasValidAdminWriteReceipt()) &&
+        incoming().status == 'submitted' &&
+        incoming().achievedScore is number &&
+        incoming().achievedScore >= 0 &&
+        incoming().achievedScore <= incoming().maxScore;
+      allow update: if false;
+      allow delete: if isValidId(submissionId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Student certificates of appreciation (create/explicit regenerate via backend admin receipt only; deletes forbidden)
+    match /certificates/{certificateId} {
+      allow get, list: if true;
+      allow create: if isValidId(certificateId) &&
+        (isAdmin() || hasValidAdminWriteReceipt()) &&
+        incoming().signatories is list &&
+        incoming().signatories.size() >= 1;
+      allow update: if isValidId(certificateId) &&
+        (isAdmin() || hasValidAdminWriteReceipt()) &&
+        incoming().studentId == existing().studentId &&
+        incoming().studentName == existing().studentName &&
+        incoming().certificateCode == existing().certificateCode &&
+        incoming().signatories is list &&
+        incoming().signatories.size() >= 1;
+      allow delete: if isValidId(certificateId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Archived event cycle snapshots
+    match /eventCycles/{cycleId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(cycleId) && (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if false;
+    }
+
+    // Real-time organizer announcements (public read, admin-only write)
+    match /announcements/{announcementId} {
+      allow get, list: if true;
+      allow create: if isValidId(announcementId) &&
+        incoming().id == announcementId &&
+        isValidAnnouncement() &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow update: if isValidId(announcementId) &&
+        isValidAnnouncement() &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(announcementId) &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Team membership applications
+    match /teamApplications/{appId} {
+      allow get: if isValidId(appId);
+      allow list: if true;
+      allow create, update: if isValidId(appId) &&
+        incoming().id == appId &&
+        incoming().fullName is string && incoming().fullName.size() >= 2 && incoming().fullName.size() <= 120 &&
+        incoming().phone is string && incoming().phone.size() >= 6 && incoming().phone.size() <= 30 &&
+        incoming().status in ['pending', 'accepted', 'second_stage_interview', 'rejected'] &&
+        (!('interviewed' in incoming()) || incoming().interviewed is bool) &&
+        (!('interviewedBy' in incoming()) || incoming().interviewedBy == null || (incoming().interviewedBy is string && incoming().interviewedBy.size() <= 120)) &&
+        (!('acceptedMemberId' in incoming()) || incoming().acceptedMemberId == null || (incoming().acceptedMemberId is string && incoming().acceptedMemberId.size() <= 80)) &&
+        (!('interviewSchedule' in incoming()) || incoming().interviewSchedule == null || (
+          incoming().interviewSchedule is map &&
+          incoming().interviewSchedule.day is number &&
+          incoming().interviewSchedule.day >= 1 && incoming().interviewSchedule.day <= 31 &&
+          incoming().interviewSchedule.month is number &&
+          incoming().interviewSchedule.month >= 1 && incoming().interviewSchedule.month <= 12 &&
+          incoming().interviewSchedule.year is number &&
+          incoming().interviewSchedule.year >= 2024 && incoming().interviewSchedule.year <= 2050 &&
+          incoming().interviewSchedule.time is string &&
+          incoming().interviewSchedule.time.size() >= 3 && incoming().interviewSchedule.time.size() <= 20 &&
+          incoming().interviewSchedule.meetingUrl is string &&
+          incoming().interviewSchedule.meetingUrl.size() >= 8 && incoming().interviewSchedule.meetingUrl.size() <= 600 &&
+          (!('interviewerName' in incoming().interviewSchedule) || incoming().interviewSchedule.interviewerName == null || (incoming().interviewSchedule.interviewerName is string && incoming().interviewSchedule.interviewerName.size() <= 120))
+        )) &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(appId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Managed physical events
+    match /events/{eventId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(eventId) &&
+        incoming().id == eventId &&
+        incoming().nameAr is string && incoming().nameAr.size() >= 1 && incoming().nameAr.size() <= 160 &&
+        incoming().nameEn is string && incoming().nameEn.size() >= 1 && incoming().nameEn.size() <= 160 &&
+        incoming().eligibleGrades is list &&
+        incoming().status in ['draft', 'active', 'inactive', 'archived'] &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(eventId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Event applications with grade & age validation
+    match /eventApplications/{appId} {
+      allow get: if isValidId(appId);
+      allow list: if true;
+      allow create, update: if isValidId(appId) &&
+        incoming().id == appId &&
+        incoming().eventId is string && incoming().eventId.size() >= 1 && incoming().eventId.size() <= 80 &&
+        incoming().fullName is string && incoming().fullName.size() >= 2 && incoming().fullName.size() <= 120 &&
+        incoming().parentPhone is string && incoming().parentPhone.size() >= 7 && incoming().parentPhone.size() <= 30 &&
+        incoming().age is number && incoming().age >= 4 && incoming().age <= 30 &&
+        incoming().stage in ['primary', 'preparatory', 'secondary'] &&
+        incoming().grade is string && incoming().grade.size() >= 1 && incoming().grade.size() <= 20 &&
+        incoming().status in ['pending', 'accepted', 'rejected'] &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(appId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Public Hacktivators team members directory
+    match /teamMembers/{memberId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(memberId) &&
+        incoming().id == memberId &&
+        incoming().nameAr is string && incoming().nameAr.size() >= 1 && incoming().nameAr.size() <= 120 &&
+        incoming().nameEn is string && incoming().nameEn.size() >= 1 && incoming().nameEn.size() <= 120 &&
+        incoming().roleAr is string && incoming().roleAr.size() >= 1 && incoming().roleAr.size() <= 160 &&
+        incoming().roleEn is string && incoming().roleEn.size() >= 1 && incoming().roleEn.size() <= 160 &&
+        incoming().isLeader is bool &&
+        incoming().isDepartmentHead is bool &&
+        incoming().order is number &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(memberId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Educational videos catalog
+    match /educationalVideos/{videoId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(videoId) &&
+        incoming().id == videoId &&
+        incoming().titleAr is string && incoming().titleAr.size() >= 1 && incoming().titleAr.size() <= 160 &&
+        incoming().titleEn is string && incoming().titleEn.size() >= 1 && incoming().titleEn.size() <= 160 &&
+        incoming().videoUrl is string && incoming().videoUrl.size() >= 8 && incoming().videoUrl.size() <= 600 &&
+        incoming().published is bool &&
+        incoming().order is number &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(videoId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Previous events gallery
+    match /galleryEvents/{galleryId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(galleryId) &&
+        incoming().id == galleryId &&
+        incoming().titleAr is string && incoming().titleAr.size() >= 1 && incoming().titleAr.size() <= 160 &&
+        incoming().titleEn is string && incoming().titleEn.size() >= 1 && incoming().titleEn.size() <= 160 &&
+        incoming().published is bool &&
+        incoming().photos is list && incoming().photos.size() <= 50 &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(galleryId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Individual uploaded gallery photo documents (admin/server receipt write-only)
+    match /galleryMedia/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if isAdmin();
+      allow create, update: if isValidId(mediaId) &&
+        incoming().id == mediaId &&
+        incoming().mimeType in ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'] &&
+        incoming().dataBase64 is string &&
+        incoming().dataBase64.size() >= 10 &&
+        incoming().dataBase64.size() <= 850000 &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(mediaId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Encrypted Web Push VAPID configuration (server-receipt only)
+    match /adminSettings/pushConfig {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() || hasValidAdminWriteReceipt();
+      allow delete: if false;
+    }
+
+    // TEKVORY courses
+    match /academyCourses/{courseId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(courseId) &&
+        incoming().id == courseId &&
+        incoming().nameAr is string && incoming().nameAr.size() >= 1 && incoming().nameAr.size() <= 160 &&
+        incoming().nameEn is string && incoming().nameEn.size() >= 1 && incoming().nameEn.size() <= 160 &&
+        incoming().published is bool &&
+        incoming().active is bool &&
+        incoming().registrationOpen is bool &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(courseId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // TEKVORY dynamic groups (capacity, supervisor scoping, per-group InstaPay & WhatsApp links)
+    match /academyGroups/{groupId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(groupId) &&
+        incoming().id == groupId &&
+        incoming().courseId is string && incoming().courseId.size() >= 1 && incoming().courseId.size() <= 80 &&
+        incoming().nameAr is string && incoming().nameAr.size() >= 1 && incoming().nameAr.size() <= 160 &&
+        incoming().nameEn is string && incoming().nameEn.size() >= 1 && incoming().nameEn.size() <= 160 &&
+        incoming().enrollmentStatus in ['open', 'closed', 'full'] &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(groupId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // TEKVORY enrollments with payment verification status
+    match /academyEnrollments/{enrollId} {
+      allow get: if isValidId(enrollId);
+      allow list: if true;
+      allow create, update: if isValidId(enrollId) &&
+        incoming().id == enrollId &&
+        incoming().courseId is string && incoming().courseId.size() >= 1 && incoming().courseId.size() <= 80 &&
+        incoming().enrollmentCode is string && incoming().enrollmentCode.size() >= 4 && incoming().enrollmentCode.size() <= 40 &&
+        incoming().accessToken is string && incoming().accessToken.size() >= 6 && incoming().accessToken.size() <= 40 &&
+        incoming().fullName is string && incoming().fullName.size() >= 2 && incoming().fullName.size() <= 120 &&
+        incoming().phone is string && incoming().phone.size() >= 6 && incoming().phone.size() <= 30 &&
+        incoming().status in ['active', 'pending', 'pending_verification', 'rejected', 'removed'] &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(enrollId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // TEKVORY online sessions (course and group scoped)
+    match /academySessions/{sessionId} {
+      allow get: if isValidId(sessionId);
+      allow list: if true;
+      allow create, update: if isValidId(sessionId) &&
+        incoming().id == sessionId &&
+        incoming().courseId is string && incoming().courseId.size() >= 1 && incoming().courseId.size() <= 80 &&
+        incoming().titleAr is string && incoming().titleAr.size() >= 1 && incoming().titleAr.size() <= 160 &&
+        incoming().titleEn is string && incoming().titleEn.size() >= 1 && incoming().titleEn.size() <= 160 &&
+        incoming().meetingLink is string && incoming().meetingLink.size() >= 8 && incoming().meetingLink.size() <= 600 &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(sessionId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // TEKVORY targeted notifications
+    match /academyNotifications/{notifId} {
+      allow get: if isValidId(notifId);
+      allow list: if true;
+      allow create, update: if isValidId(notifId) &&
+        incoming().id == notifId &&
+        incoming().courseId is string && incoming().courseId.size() >= 1 && incoming().courseId.size() <= 80 &&
+        incoming().titleAr is string && incoming().titleAr.size() >= 1 && incoming().titleAr.size() <= 160 &&
+        incoming().titleEn is string && incoming().titleEn.size() >= 1 && incoming().titleEn.size() <= 160 &&
+        (isAdmin() || hasValidAdminWriteReceipt());
+      allow delete: if isValidId(notifId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // TEKVORY group supervisor attendance & progress notes
+    match /academyGroupProgress/{progressId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(progressId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Unified Staff/Member/Supervisor/Student User Accounts (hashes & salts never returned to frontend APIs)
+    match /users/{userId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(userId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Revocable Server Sessions & Trusted Devices (90-day tokens hashed via SHA-256)
+    match /userSessions/{sessionId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(sessionId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    match /trustedDevices/{deviceId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(deviceId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Team Management: Departments, Positions, Career Timeline, Tasks, Points, Promotions, Audit Logs
+    match /departments/{deptId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(deptId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    match /positions/{posId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(posId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    match /careerEvents/{eventId} {
+      allow get, list: if true;
+      allow create: if isValidId(eventId) && (isAdmin() || hasValidAdminWriteReceipt());
+      allow update, delete: if false;
+    }
+
+    match /teamTasks/{taskId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(taskId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    match /pointsLedger/{entryId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(entryId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    match /promotionRequests/{reqId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(reqId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    match /auditLogs/{logId} {
+      allow get, list: if true;
+      allow create: if isValidId(logId) && (isAdmin() || hasValidAdminWriteReceipt());
+      allow update, delete: if false;
+    }
+
+    match /backupSnapshots/{snapId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(snapId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    // Web Push Notification Subscriptions, Broadcast History & Delivery Logs
+    match /pushSubscriptions/{subId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(subId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    match /pushNotifications/{notifId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(notifId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+
+    match /pushDeliveryLogs/{logId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(logId) && (isAdmin() || hasValidAdminWriteReceipt());
+    }
+  }
+}

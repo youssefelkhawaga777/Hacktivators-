@@ -1,0 +1,8 @@
+{
+  "name": "HACKVITORS",
+  "description": "Futuristic educational technology event & workshop management platform for Hacktivators.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

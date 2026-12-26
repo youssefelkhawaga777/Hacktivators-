@@ -1,0 +1,1082 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Registered student for techvibe event",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique student identifier (e.g. HV-2026-104215)",
+          "pattern": "^HV-2026-[0-9]{4,6}$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student"
+        },
+        "token": {
+          "type": "string",
+          "description": "Cryptographically secure registration token for QR code verification",
+          "pattern": "^HV-[A-Z0-9]{8}$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the student",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "studentPhone": {
+          "type": "string",
+          "description": "Optional phone number of the student in E.164 format or empty string",
+          "maxLength": 25
+        },
+        "parentPhone": {
+          "type": "string",
+          "description": "Required parent/guardian phone number in international E.164 format",
+          "minLength": 7,
+          "maxLength": 25
+        },
+        "stage": {
+          "type": "string",
+          "description": "Educational stage: primary, preparatory, or secondary",
+          "enum": ["primary", "preparatory", "secondary"]
+        },
+        "classroom": {
+          "type": "string",
+          "description": "Classroom designation (e.g. 1/2, 2/3)",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "group": {
+          "type": "string",
+          "description": "Assigned dynamic workshop rotation group ID (e.g. A, B, C, D)",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "registeredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp of student registration"
+        },
+        "attendanceStatus": {
+          "type": "string",
+          "description": "Attendance check-in status",
+          "enum": ["present", "absent", "not_checked"]
+        },
+        "attendanceTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp when attendance was recorded"
+        },
+        "attendanceRecordedBy": {
+          "type": "string",
+          "description": "Identifier of the admin or scanner recording attendance",
+          "maxLength": 60
+        }
+      },
+      "required": [
+        "id",
+        "token",
+        "fullName",
+        "studentPhone",
+        "parentPhone",
+        "stage",
+        "classroom",
+        "group",
+        "registeredAt",
+        "attendanceStatus"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Historical attendance check-in or status modification record",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "description": "ID of the student"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["present", "absent", "not_checked"]
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recordedBy": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string",
+          "enum": ["qr_scanner", "manual"]
+        }
+      },
+      "required": ["studentId", "status", "timestamp", "recordedBy"]
+    },
+    "AdminProfile": {
+      "title": "AdminProfile",
+      "description": "Authorized administrator account metadata",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role"]
+    },
+    "SystemStats": {
+      "title": "SystemStats",
+      "description": "Global event counters for concurrency-safe group allocation and metrics",
+      "type": "object",
+      "properties": {
+        "groupA": {
+          "type": "integer"
+        },
+        "groupB": {
+          "type": "integer"
+        },
+        "groupC": {
+          "type": "integer"
+        },
+        "groupCounts": {
+          "type": "object",
+          "description": "Dynamic per-group counters map"
+        },
+        "totalRegistered": {
+          "type": "integer"
+        },
+        "totalPresent": {
+          "type": "integer"
+        },
+        "totalAbsent": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["totalRegistered"]
+    },
+    "ScheduleGroup": {
+      "title": "ScheduleGroup",
+      "description": "Dynamic workshop or class group configuration",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "color": {
+          "type": "string",
+          "enum": ["amber", "purple", "emerald", "cyan", "rose", "blue", "indigo", "teal"]
+        },
+        "order": {
+          "type": "integer"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "color", "order"]
+    },
+    "ScheduleEntry": {
+      "title": "ScheduleEntry",
+      "description": "Individual timetable session belonging to a schedule group",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "instructor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "instructorId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "instructorRole": {
+          "type": "string",
+          "enum": ["teacher", "young_instructor"]
+        },
+        "day": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sessionDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "isBreak": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "groupId", "subject", "day", "startTime", "endTime"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Dynamically managed main subject or workshop track displayed on the platform",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "nameEn": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "descriptionEn": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "instructor": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "lab": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "color": {
+          "type": "string",
+          "enum": ["amber", "purple", "emerald", "cyan", "rose", "blue", "indigo", "teal"]
+        },
+        "icon": {
+          "type": "string",
+          "enum": ["code", "video", "gamepad", "cpu", "book", "sparkles", "layers", "terminal"]
+        },
+        "order": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "description", "color", "order"]
+    },
+    "SiteBranding": {
+      "title": "SiteBranding",
+      "description": "Public homepage showcase image and customizable subtitle configuration managed exclusively by administrators",
+      "type": "object",
+      "properties": {
+        "homepageImageDataUrl": {
+          "type": "string",
+          "description": "Compressed base64 data URL of the homepage showcase image or null",
+          "maxLength": 900000
+        },
+        "homepageImageMime": {
+          "type": "string",
+          "enum": ["image/png", "image/jpeg", "image/jpg", "image/webp"]
+        },
+        "subtitleEn": {
+          "type": "string",
+          "description": "Customizable English homepage subtitle",
+          "maxLength": 240
+        },
+        "subtitleAr": {
+          "type": "string",
+          "description": "Customizable Arabic homepage subtitle",
+          "maxLength": 240
+        },
+        "subtitleEnabled": {
+          "type": "boolean",
+          "description": "Whether the dynamic homepage subtitle is shown"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["updatedAt"]
+    },
+    "CountdownConfig": {
+      "title": "CountdownConfig",
+      "description": "Dynamic editable homepage countdown timer configuration managed exclusively by administrators",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "year": {
+          "type": "integer"
+        },
+        "month": {
+          "type": "integer"
+        },
+        "day": {
+          "type": "integer"
+        },
+        "hour": {
+          "type": "integer"
+        },
+        "minute": {
+          "type": "integer"
+        },
+        "targetTimestamp": {
+          "type": "number"
+        },
+        "timezoneOffsetMinutes": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["enabled", "year", "month", "day", "hour", "minute", "targetTimestamp", "updatedAt"]
+    },
+    "EventConfig": {
+      "title": "EventConfig",
+      "description": "Event registration gate, deadline, and active event cycle settings",
+      "type": "object",
+      "properties": {
+        "registrationOpen": { "type": "boolean" },
+        "registrationDeadline": { "type": ["string", "null"] },
+        "registrationDeadlineMs": { "type": ["number", "null"] },
+        "activeCycleId": { "type": "string", "maxLength": 80 },
+        "eventName": { "type": "string", "maxLength": 160 },
+        "eventNameAr": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["registrationOpen", "updatedAt"]
+    },
+    "FeedbackControl": {
+      "title": "FeedbackControl",
+      "description": "Global workshop feedback lifecycle and auto-unlock date anchor",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["enabled", "disabled", "closed"] },
+        "eventCycleId": { "type": "string", "maxLength": 80 },
+        "eventName": { "type": "string", "maxLength": 160 },
+        "eventNameAr": { "type": "string", "maxLength": 160 },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "timezoneOffsetMinutes": { "type": "integer" },
+        "requireAttendancePresent": { "type": "boolean" },
+        "requireClosingDeadline": { "type": "boolean" },
+        "evaluationQuestions": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["status", "eventCycleId", "eventName", "eventDate", "updatedAt"]
+    },
+    "WorkshopFeedbackConfig": {
+      "title": "WorkshopFeedbackConfig",
+      "description": "Admin-managed workshop feedback form config synchronized with schedule and group",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100 },
+        "eventCycleId": { "type": "string", "maxLength": 80 },
+        "sessionId": { "type": "string", "maxLength": 80 },
+        "groupId": { "type": "string", "maxLength": 40 },
+        "workshopName": { "type": "string", "maxLength": 180 },
+        "workshopNameEn": { "type": "string", "maxLength": 180 },
+        "instructor": { "type": "string", "maxLength": 120 },
+        "instructorId": { "type": "string", "maxLength": 80 },
+        "instructorRole": { "type": "string", "enum": ["teacher", "young_instructor"] },
+        "day": { "type": "string", "maxLength": 80 },
+        "sessionDate": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "periodOrder": { "type": "integer" },
+        "maxScore": { "type": "number" },
+        "unlockTimestamp": { "type": "number" },
+        "closeTime": { "type": "string", "maxLength": 20 },
+        "closeTimestamp": { "type": ["number", "null"] },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eventCycleId", "groupId", "workshopName", "periodOrder", "maxScore", "unlockTimestamp", "enabled", "updatedAt"]
+    },
+    "FeedbackSubmission": {
+      "title": "FeedbackSubmission",
+      "description": "Immutable student workshop feedback submission with 6-criteria ratings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100 },
+        "eventCycleId": { "type": "string", "maxLength": 80 },
+        "workshopConfigId": { "type": "string", "maxLength": 100 },
+        "sessionId": { "type": "string", "maxLength": 80 },
+        "workshopName": { "type": "string", "maxLength": 180 },
+        "workshopNameEn": { "type": "string", "maxLength": 180 },
+        "instructor": { "type": "string", "maxLength": 120 },
+        "instructorId": { "type": "string", "maxLength": 80 },
+        "instructorRole": { "type": "string", "enum": ["teacher", "young_instructor"] },
+        "groupId": { "type": "string", "maxLength": 40 },
+        "sessionDate": { "type": "string", "maxLength": 20 },
+        "studentId": { "type": "string", "maxLength": 60 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "achievedScore": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "averageRating": { "type": "number" },
+        "ratings": { "type": "object" },
+        "customRatings": { "type": "object" },
+        "questionAnswers": { "type": "array" },
+        "comment": { "type": "string", "maxLength": 500 },
+        "attendanceStatusAtSubmit": { "type": "string", "enum": ["present", "absent", "not_checked"] },
+        "status": { "type": "string", "enum": ["submitted"] },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "certificateId": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "eventCycleId", "workshopConfigId", "workshopName", "groupId", "studentId", "studentName", "achievedScore", "maxScore", "status", "submittedAt"]
+    },
+    "Instructor": {
+      "title": "Instructor",
+      "description": "Instructor or young instructor profile for workshops and evaluation analytics",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nameEn": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["teacher", "young_instructor"] },
+        "specialty": { "type": "string", "maxLength": 160 },
+        "portalIdentifier": { "type": "string", "maxLength": 80 },
+        "portalEnabled": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "role", "active"]
+    },
+    "StudentCertificate": {
+      "title": "StudentCertificate",
+      "description": "Permanent auto-generated English Certificate of Appreciation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 100 },
+        "certificateCode": { "type": "string", "maxLength": 40 },
+        "eventCycleId": { "type": "string", "maxLength": 80 },
+        "workshopConfigId": { "type": "string", "maxLength": 100 },
+        "sourceSubmissionId": { "type": "string", "maxLength": 100 },
+        "studentId": { "type": "string", "maxLength": 60 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "groupId": { "type": "string", "maxLength": 40 },
+        "eventName": { "type": "string", "maxLength": 160 },
+        "workshopName": { "type": "string", "maxLength": 180 },
+        "instructor": { "type": "string", "maxLength": 120 },
+        "achievedScore": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "signatories": { "type": "array" },
+        "designSnapshot": { "type": "object" }
+      },
+      "required": ["id", "certificateCode", "eventCycleId", "workshopConfigId", "sourceSubmissionId", "studentId", "studentName", "eventName", "workshopName", "issuedAt", "signatories"]
+    },
+    "CertificateTemplate": {
+      "title": "CertificateTemplate",
+      "description": "Admin-customizable certificate layout, colors, typography, logo, and horizontal 3-signature design template",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "subtitle": { "type": "string", "maxLength": 180 },
+        "appreciationMessage": { "type": "string", "maxLength": 800 },
+        "teamName": { "type": "string", "maxLength": 100 },
+        "logoMode": { "type": "string", "enum": ["official", "emblem", "custom"] },
+        "customLogoDataUrl": { "type": ["string", "null"], "maxLength": 450000 },
+        "customLogoMime": { "type": ["string", "null"], "maxLength": 40 },
+        "showLogo": { "type": "boolean" },
+        "logoSize": { "type": "number" },
+        "backgroundPreset": { "type": "string" },
+        "bgColorStart": { "type": "string", "maxLength": 30 },
+        "bgColorEnd": { "type": "string", "maxLength": 30 },
+        "borderStyle": { "type": "string" },
+        "primaryAccentColor": { "type": "string", "maxLength": 30 },
+        "secondaryAccentColor": { "type": "string", "maxLength": 30 },
+        "titleColor": { "type": "string", "maxLength": 30 },
+        "studentNameColor": { "type": "string", "maxLength": 30 },
+        "bodyTextColor": { "type": "string", "maxLength": 30 },
+        "fontStyle": { "type": "string" },
+        "titleSize": { "type": "number" },
+        "studentNameSize": { "type": "number" },
+        "messageSize": { "type": "number" },
+        "signatureSize": { "type": "number" },
+        "paddingScale": { "type": "number" },
+        "elementSpacing": { "type": "number" },
+        "textAlign": { "type": "string", "enum": ["center", "left", "right"] },
+        "showEventBox": { "type": "boolean" },
+        "signatories": { "type": "array" },
+        "version": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "publishedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subtitle", "appreciationMessage", "teamName", "signatories", "updatedAt"]
+    },
+    "EventCycleArchive": {
+      "title": "EventCycleArchive",
+      "description": "Historical archived event cycle snapshot preserving counts when resetting registrations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "cycleName": { "type": "string", "maxLength": 160 },
+        "eventName": { "type": "string", "maxLength": 160 },
+        "archivedAt": { "type": "string", "format": "date-time" },
+        "totalRegistered": { "type": "integer" },
+        "totalPresent": { "type": "integer" },
+        "totalAbsent": { "type": "integer" },
+        "totalFeedbackSubmissions": { "type": "integer" },
+        "totalCertificatesIssued": { "type": "integer" },
+        "groupBreakdown": { "type": "object" }
+      },
+      "required": ["id", "cycleName", "archivedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Real-time organizer announcement broadcast to students as a toast notification",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "messageAr": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "messageEn": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "priority": { "type": "string", "enum": ["normal", "important", "urgent"] },
+        "targetGroup": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": ["string", "null"], "maxLength": 64 },
+        "createdBy": { "type": "string", "maxLength": 80 }
+      },
+      "required": [
+        "id",
+        "titleAr",
+        "titleEn",
+        "messageAr",
+        "messageEn",
+        "priority",
+        "targetGroup",
+        "enabled",
+        "createdAt"
+      ]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Dynamic platform identity, group invite link, membership window, competition link, and TEKVORY Academy global toggles",
+      "type": "object",
+      "properties": {
+        "groupInviteLink": { "type": "string", "maxLength": 500 },
+        "groupInviteEnabled": { "type": "boolean" },
+        "membershipOpen": { "type": "boolean" },
+        "membershipOpenAt": { "type": ["string", "null"], "maxLength": 64 },
+        "membershipCloseAt": { "type": ["string", "null"], "maxLength": 64 },
+        "membershipTitleAr": { "type": "string", "maxLength": 160 },
+        "membershipTitleEn": { "type": "string", "maxLength": 160 },
+        "membershipDescAr": { "type": "string", "maxLength": 1000 },
+        "membershipDescEn": { "type": "string", "maxLength": 1000 },
+        "competitionEnabled": { "type": "boolean" },
+        "competitionNameAr": { "type": "string", "maxLength": 160 },
+        "competitionNameEn": { "type": "string", "maxLength": 160 },
+        "competitionUrl": { "type": "string", "maxLength": 500 },
+        "competitionStartAt": { "type": ["string", "null"], "maxLength": 64 },
+        "competitionEndAt": { "type": ["string", "null"], "maxLength": 64 },
+        "academyEnabled": { "type": "boolean" },
+        "academyOpenAt": { "type": ["string", "null"], "maxLength": 64 },
+        "academyCloseAt": { "type": ["string", "null"], "maxLength": 64 },
+        "academyNameAr": { "type": "string", "maxLength": 160 },
+        "academyNameEn": { "type": "string", "maxLength": 160 },
+        "academyLogoUrl": { "type": ["string", "null"], "maxLength": 1000 },
+        "academyLogoPath": { "type": ["string", "null"], "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "TeamApplication": {
+      "title": "TeamApplication",
+      "description": "Hacktivators team membership application",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "stage": { "type": "string", "maxLength": 40 },
+        "grade": { "type": "string", "maxLength": 40 },
+        "age": { "type": "integer" },
+        "roleInterest": { "type": "string", "maxLength": 160 },
+        "skills": { "type": "string", "maxLength": 1000 },
+        "motivation": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "second_stage_interview", "rejected"] },
+        "interviewed": { "type": "boolean" },
+        "interviewedAt": { "type": ["string", "null"], "maxLength": 64 },
+        "interviewedBy": { "type": ["string", "null"], "maxLength": 120 },
+        "acceptedMemberId": { "type": ["string", "null"], "maxLength": 80 },
+        "acceptedAt": { "type": ["string", "null"], "maxLength": 64 },
+        "interviewSchedule": { "type": ["object", "null"] },
+        "adminNotes": { "type": "string", "maxLength": 500 },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "phone", "status", "submittedAt"]
+    },
+    "PlatformEvent": {
+      "title": "PlatformEvent",
+      "description": "Physical event managed with eligible grades and automatic Africa/Cairo schedule",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "nameAr": { "type": "string", "maxLength": 160 },
+        "nameEn": { "type": "string", "maxLength": 160 },
+        "descriptionAr": { "type": "string", "maxLength": 2000 },
+        "descriptionEn": { "type": "string", "maxLength": 2000 },
+        "locationAr": { "type": "string", "maxLength": 200 },
+        "locationEn": { "type": "string", "maxLength": 200 },
+        "startDate": { "type": ["string", "null"], "maxLength": 64 },
+        "endDate": { "type": ["string", "null"], "maxLength": 64 },
+        "appOpenDate": { "type": ["string", "null"], "maxLength": 64 },
+        "appCloseDate": { "type": ["string", "null"], "maxLength": 64 },
+        "applicationsEnabled": { "type": "boolean" },
+        "eligibleGrades": { "type": "array" },
+        "status": { "type": "string", "enum": ["draft", "active", "inactive", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameAr", "nameEn", "eligibleGrades", "status", "updatedAt"]
+    },
+    "EventApplication": {
+      "title": "EventApplication",
+      "description": "Student application to a specific event with required age and grade eligibility enforcement",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "eventId": { "type": "string", "maxLength": 80 },
+        "eventNameAr": { "type": "string", "maxLength": 160 },
+        "eventNameEn": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "studentPhone": { "type": "string", "maxLength": 30 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "age": { "type": "integer" },
+        "stage": { "type": "string", "enum": ["primary", "preparatory", "secondary"] },
+        "grade": { "type": "string", "maxLength": 20 },
+        "classroom": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "eventId", "fullName", "parentPhone", "age", "stage", "grade", "status", "submittedAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Public Hacktivators team directory entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "nameAr": { "type": "string", "maxLength": 120 },
+        "nameEn": { "type": "string", "maxLength": 120 },
+        "roleAr": { "type": "string", "maxLength": 160 },
+        "roleEn": { "type": "string", "maxLength": 160 },
+        "isLeader": { "type": "boolean" },
+        "isDepartmentHead": { "type": "boolean" },
+        "departmentAr": { "type": "string", "maxLength": 120 },
+        "departmentEn": { "type": "string", "maxLength": 120 },
+        "sourceApplicationId": { "type": "string", "maxLength": 80 },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameAr", "nameEn", "roleAr", "roleEn", "isLeader", "isDepartmentHead", "order"]
+    },
+    "EducationalVideo": {
+      "title": "EducationalVideo",
+      "description": "Published or draft educational video entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "titleAr": { "type": "string", "maxLength": 160 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "descriptionAr": { "type": "string", "maxLength": 1000 },
+        "descriptionEn": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "videoUrl": { "type": "string", "maxLength": 600 },
+        "thumbnailUrl": { "type": "string", "maxLength": 600 },
+        "driveAccessStatus": { "type": "string", "enum": ["accessible", "permission_required", "not_found", "unknown"] },
+        "order": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titleAr", "titleEn", "videoUrl", "order", "published"]
+    },
+    "GalleryMedia": {
+      "title": "GalleryMedia",
+      "description": "Uploaded binary image payload stored safely per photo under 1MB limit when served through /api/media/photo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "folder": { "type": "string", "maxLength": 40 },
+        "fileName": { "type": "string", "maxLength": 160 },
+        "mimeType": { "type": "string", "enum": ["image/png", "image/jpeg", "image/jpg", "image/webp"] },
+        "sizeBytes": { "type": "integer" },
+        "dataBase64": { "type": "string", "maxLength": 850000 },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "mimeType", "dataBase64", "uploadedAt"]
+    },
+    "GalleryEvent": {
+      "title": "GalleryEvent",
+      "description": "Previous events photo album stored with Firebase Storage media URLs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "titleAr": { "type": "string", "maxLength": 160 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "descriptionAr": { "type": "string", "maxLength": 1500 },
+        "descriptionEn": { "type": "string", "maxLength": 1500 },
+        "eventDate": { "type": "string", "maxLength": 40 },
+        "published": { "type": "boolean" },
+        "photos": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titleAr", "titleEn", "published", "photos", "updatedAt"]
+    },
+    "AcademyCourse": {
+      "title": "AcademyCourse",
+      "description": "TEKVORY Academy online course isolated from Hacktivators membership and physical events",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "nameAr": { "type": "string", "maxLength": 160 },
+        "nameEn": { "type": "string", "maxLength": 160 },
+        "descriptionAr": { "type": "string", "maxLength": 2000 },
+        "descriptionEn": { "type": "string", "maxLength": 2000 },
+        "instructor": { "type": "string", "maxLength": 120 },
+        "published": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "registrationOpen": { "type": "boolean" },
+        "regOpenDate": { "type": ["string", "null"], "maxLength": 64 },
+        "regCloseDate": { "type": ["string", "null"], "maxLength": 64 },
+        "startDate": { "type": ["string", "null"], "maxLength": 64 },
+        "endDate": { "type": ["string", "null"], "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameAr", "nameEn", "published", "active", "registrationOpen", "updatedAt"]
+    },
+    "AcademyEnrollment": {
+      "title": "AcademyEnrollment",
+      "description": "Student enrollment strictly scoped to an Academy course",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "courseId": { "type": "string", "maxLength": 80 },
+        "enrollmentCode": { "type": "string", "maxLength": 40 },
+        "accessToken": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "stage": { "type": "string", "maxLength": 40 },
+        "grade": { "type": "string", "maxLength": 20 },
+        "age": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "pending", "removed"] },
+        "enrolledAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "enrollmentCode", "accessToken", "fullName", "phone", "status", "enrolledAt"]
+    },
+    "AcademySession": {
+      "title": "AcademySession",
+      "description": "Online meeting session scoped to a specific TEKVORY Academy course",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "courseId": { "type": "string", "maxLength": 80 },
+        "titleAr": { "type": "string", "maxLength": 160 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "sessionDate": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "meetingLink": { "type": "string", "maxLength": 600 },
+        "instructions": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "titleAr", "titleEn", "sessionDate", "startTime", "endTime", "meetingLink"]
+    },
+    "AcademyNotification": {
+      "title": "AcademyNotification",
+      "description": "Notification targeted exclusively to students enrolled in the matching TEKVORY Academy course",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "courseId": { "type": "string", "maxLength": 80 },
+        "sessionId": { "type": "string", "maxLength": 80 },
+        "titleAr": { "type": "string", "maxLength": 160 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "messageAr": { "type": "string", "maxLength": 600 },
+        "messageEn": { "type": "string", "maxLength": 600 },
+        "meetingLink": { "type": "string", "maxLength": 600 },
+        "sessionDate": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 20 },
+        "endTime": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "titleAr", "titleEn", "messageAr", "messageEn", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/students/{studentDocId}": {
+      "schema": "Student",
+      "description": "Registered students indexed by student document ID or student ID"
+    },
+    "/attendance/{recordId}": {
+      "schema": "AttendanceRecord",
+      "description": "Log of attendance scans and manual changes"
+    },
+    "/admins/{adminUid}": {
+      "schema": "AdminProfile",
+      "description": "Authorized administrators list"
+    },
+    "/adminSettings/siteBranding": {
+      "schema": "SiteBranding",
+      "description": "Homepage showcase image configuration (public read, admin-only write)"
+    },
+    "/adminSettings/countdownConfig": {
+      "schema": "CountdownConfig",
+      "description": "Dynamic homepage countdown timer configuration (public read, admin-only write)"
+    },
+    "/adminSettings/eventConfig": {
+      "schema": "EventConfig",
+      "description": "Event open/close registration toggle and deadline"
+    },
+    "/adminSettings/feedbackControl": {
+      "schema": "FeedbackControl",
+      "description": "Global workshop feedback control status and unlock date anchor"
+    },
+    "/adminSettings/certificateDraft": {
+      "schema": "CertificateTemplate",
+      "description": "Administrator certificate template draft"
+    },
+    "/adminSettings/certificatePublished": {
+      "schema": "CertificateTemplate",
+      "description": "Published certificate template used for newly issued certificates"
+    },
+    "/adminSettings/{settingId}": {
+      "schema": "SystemStats",
+      "description": "System counters, group allocation stats, and security settings"
+    },
+    "/scheduleGroups/{groupId}": {
+      "schema": "ScheduleGroup",
+      "description": "Dynamic groups for schedules and registration allocation"
+    },
+    "/scheduleSessions/{sessionId}": {
+      "schema": "ScheduleEntry",
+      "description": "Dynamic schedule sessions per group"
+    },
+    "/subjects/{subjectId}": {
+      "schema": "Subject",
+      "description": "Dynamically managed main subjects and tracks"
+    },
+    "/feedbackConfigs/{configId}": {
+      "schema": "WorkshopFeedbackConfig",
+      "description": "Admin-managed workshop feedback forms synchronized to groups and periods"
+    },
+    "/feedbackSubmissions/{submissionId}": {
+      "schema": "FeedbackSubmission",
+      "description": "Immutable student feedback submissions and dynamic scores"
+    },
+    "/certificates/{certificateId}": {
+      "schema": "StudentCertificate",
+      "description": "Permanent auto-generated student certificates of appreciation"
+    },
+    "/eventCycles/{cycleId}": {
+      "schema": "EventCycleArchive",
+      "description": "Archived past event cycle statistics"
+    },
+    "/announcements/{announcementId}": {
+      "schema": "Announcement",
+      "description": "Organizer announcements pushed in real time as toast notifications"
+    },
+    "/instructors/{instructorId}": {
+      "schema": "Instructor",
+      "description": "Registered instructors and young instructors linked to workshops and evaluations"
+    },
+    "/adminSettings/platformConfig": {
+      "schema": "PlatformConfig",
+      "description": "Dynamic platform identity, invite link, membership, competition link, and academy toggles"
+    },
+    "/teamApplications/{appId}": {
+      "schema": "TeamApplication",
+      "description": "Hacktivators team membership applications"
+    },
+    "/events/{eventId}": {
+      "schema": "PlatformEvent",
+      "description": "Managed physical events with eligible grades and Africa/Cairo schedule"
+    },
+    "/eventApplications/{appId}": {
+      "schema": "EventApplication",
+      "description": "Student applications to managed events"
+    },
+    "/teamMembers/{memberId}": {
+      "schema": "TeamMember",
+      "description": "Public Hacktivators team members directory"
+    },
+    "/educationalVideos/{videoId}": {
+      "schema": "EducationalVideo",
+      "description": "Educational videos catalog"
+    },
+    "/galleryEvents/{galleryId}": {
+      "schema": "GalleryEvent",
+      "description": "Previous events photo albums"
+    },
+    "/galleryMedia/{mediaId}": {
+      "schema": "GalleryMedia",
+      "description": "Individual gallery photo blobs uploaded when Firebase Storage bucket is unavailable"
+    },
+    "/academyCourses/{courseId}": {
+      "schema": "AcademyCourse",
+      "description": "TEKVORY courses"
+    },
+    "/academyGroups/{groupId}": {
+      "schema": "AcademyCourse",
+      "description": "TEKVORY dynamic course groups with capacity, supervisor assignment, InstaPay info, and private WhatsApp link"
+    },
+    "/academyEnrollments/{enrollId}": {
+      "schema": "AcademyEnrollment",
+      "description": "Student enrollments isolated per TEKVORY course and group with manual admin payment verification"
+    },
+    "/academySessions/{sessionId}": {
+      "schema": "AcademySession",
+      "description": "TEKVORY online sessions scoped per course and group"
+    },
+    "/academyNotifications/{notifId}": {
+      "schema": "AcademyNotification",
+      "description": "Targeted TEKVORY course and group notifications"
+    },
+    "/academyGroupProgress/{progressId}": {
+      "schema": "Announcement",
+      "description": "TEKVORY supervisor attendance and student progress records"
+    },
+    "/users/{userId}": {
+      "schema": "AdminProfile",
+      "description": "Unified platform user accounts for team members, department heads, TEKVORY supervisors, admins, and students"
+    },
+    "/userSessions/{sessionId}": {
+      "schema": "AdminProfile",
+      "description": "Server-backed revocable authentication sessions"
+    },
+    "/trustedDevices/{deviceId}": {
+      "schema": "AdminProfile",
+      "description": "User trusted device tokens up to 90 days"
+    },
+    "/departments/{deptId}": {
+      "schema": "ScheduleGroup",
+      "description": "Dynamic Hacktivators team departments"
+    },
+    "/positions/{posId}": {
+      "schema": "ScheduleGroup",
+      "description": "Dynamic Hacktivators team positions"
+    },
+    "/careerEvents/{eventId}": {
+      "schema": "Announcement",
+      "description": "Immutable career history timeline for team members"
+    },
+    "/teamTasks/{taskId}": {
+      "schema": "Announcement",
+      "description": "Department and member tasks with status and review lifecycle"
+    },
+    "/pointsLedger/{entryId}": {
+      "schema": "Announcement",
+      "description": "Auditable team points ledger"
+    },
+    "/promotionRequests/{reqId}": {
+      "schema": "Announcement",
+      "description": "Manual non-automatic promotion requests requiring explicit administrator approval"
+    },
+    "/auditLogs/{logId}": {
+      "schema": "Announcement",
+      "description": "Immutable platform security and administrative audit logs"
+    },
+    "/backupSnapshots/{snapId}": {
+      "schema": "Announcement",
+      "description": "Pre-upgrade and administrative system backup snapshots"
+    },
+    "/pushSubscriptions/{subId}": {
+      "schema": "Announcement",
+      "description": "Web Push VAPID device subscriptions and notification preferences"
+    },
+    "/pushNotifications/{notifId}": {
+      "schema": "Announcement",
+      "description": "Broadcast push notification campaigns"
+    },
+    "/pushDeliveryLogs/{logId}": {
+      "schema": "Announcement",
+      "description": "Web Push delivery and error audit logs"
+    }
+  }
+}
